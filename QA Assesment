@@ -1,0 +1,64 @@
+function autoFillProductName(){
+  try{
+    var userElement = document.querySelector('[placeholder="Product Name"]'); 
+    if (userElement != null) {
+      userElement.type = 'password';
+      userElement.setAttribute('onkeypress', 'return false;');
+      userElement.setAttribute('onmousedown', 'return false;');
+      var nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      nativeInputValueSetter.call(userElement, '%itemName');
+      var _event = new Event('input', { bubbles: true });
+      userElement.dispatchEvent(_event);
+    }
+  } catch(e){
+    //alert(e); // For debugging only
+  } 
+}
+function autoFillPrice(){
+  try{
+    var passElement = document.querySelector('[placeholder="Price"]'); 
+    if (passElement != null) {
+      passElement.setAttribute('onkeypress', 'return false;');
+      passElement.setAttribute('onmousedown', 'return false;');
+      var nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      nativeInputValueSetter.call(passElement, '%ItemPrice');
+      var _event = new Event('input', { bubbles: true });
+      passElement.dispatchEvent(_event);
+    }
+  } catch(e){
+    //alert(e); // For debugging only
+  }
+}
+function autoFillQuantity(){
+  try{
+    var passElement = document.querySelector('[placeholder="Quantity"]'); 
+    if (passElement != null) {
+      passElement.setAttribute('onkeypress', 'return false;');
+      passElement.setAttribute('onmousedown', 'return false;');
+      var nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      nativeInputValueSetter.call(passElement, '%ItemQty');
+      var _event = new Event('input', { bubbles: true });
+      passElement.dispatchEvent(_event);
+    }
+  } catch(e){
+    //alert(e); // For debugging only
+  }
+}
+
+function safeStringify(obj) {
+  const seen = new WeakSet();
+  return JSON.stringify(obj, (key, value) => {
+    if (typeof value === "object" && value !== null) {
+      if (seen.has(value)) {
+        return "[Circular]";
+      }
+      seen.add(value);
+    }
+    return value;
+  });
+}
+
+MutationObserver = window.MutationObserver || window.WebKitMutationObserver;
+
+
+observer.observe(document.querySelector('body'), { attributes: false, childList: true, characterData: false, subtree: true });
