@@ -1,0 +1,228 @@
+import { test, expect } from "@playwright/test";
+
+test("login, retrieve token, and access deposit page", async ({
+  page,
+  browser,
+}) => {
+  // Step 1: Navigate to the login page and log in
+  await page.goto("https://www.manstg.com/", { waitUntil: "domcontentloaded" });
+  await page.click("#login-button");
+  await page.fill("#PrimaryLoginCred", "PSTQAPMSTHB01");
+  await page.fill("#PasswordLogin", "Mansion12#");
+  await page.click(".input-area-checkbox > .input-label");
+  await page.click("#login-form > #login-button");
+
+  // Step 2: Click the deposit button to trigger token creation
+  const depositButton = page
+    .locator(".header-content-right > .md-tablet")
+    .first();
+  await expect(depositButton).toBeVisible({ timeout: 10000 });
+  await depositButton.click();
+
+  await page.waitForTimeout(5000);
+
+  // Step 3: Retrieve the token from localStorage
+  const storage = await page.context().storageState();
+
+  // Find the specific origin in storage
+  const originStorage = storage.origins.find(
+    (origin) => origin.origin === "https://cashier3.manstg.com"
+  );
+
+  let authAcccessToken;
+
+  if (originStorage) {
+    // Search for the token in local storage
+    const item = originStorage.localStorage.find(
+      ({ name }) => name === "authAcccessToken"
+    );
+
+    if (item) {
+      authAcccessToken = item.value;
+      console.log("Token found:", authAcccessToken);
+    } else {
+      console.log("Token not found in local storage for this origin.");
+    }
+  } else {
+    console.log("Origin not found in storage.");
+  }
+
+  // Use the token if available
+  if (authAcccessToken) {
+    // Example: Navigate to the main deposit page with the token now set
+    await page.goto("https://cashier3.manstg.com/cashier/maindeposit", {
+      waitUntil: "domcontentloaded",
+    });
+    // Additional actions can go here, potentially using the token in headers or cookies
+  } else {
+    console.error("Cannot proceed without authentication token.");
+  }
+
+  await page.waitForTimeout(5000);
+
+  //Array of strings (Categories)
+  //const categories = [
+  //  "Most Popular",
+  //  "Bank Transfer",
+  //  "Online Deposit",
+  //  "Mobile Deposit",
+  //  "Cash Card",
+  //  "Crypto",
+  //]; 
+
+    // Replace with actual category names
+    // Choose Category
+  const bankcategory = page.locator("div.navbar-box");
+  const bankCategoryCounts = await bankcategory.count(); //get total number of bank category
+  for (let i = 0; i < bankCategoryCounts; i++) {
+    const currentCategory = page.locator("div.navbar-box").nth(i);
+    await currentCategory.click();
+    // await bankcategory.nth(i).click();
+    console.log("Category:", i);
+    await page.waitForTimeout(1000);
+
+  //for (const category of categories) {
+   // console.log(`Processing category: ${category}`);
+
+    // Select the category in the navbar
+   // await page.locator("div.navbar-box").getByText(category).click();
+    //await page.waitForTimeout(2000); // Optional delay to ensure the category loads
+
+    //choose method
+    const bankOptions = page.locator("div.bank-container");
+    const bankOptionsCounts = await bankOptions.count(); // Get total number of bank options
+    console.log(`Bank Option count : ${bankOptionsCounts}`);
+    for (let j = 0; j < bankOptionsCounts; j++) {
+      // Declare transactionFailed for this iteration
+      let transactionFailed = false;
+
+      const minText = await bankOptions
+        .nth(j)
+        .locator("p.bank-minMax-content")
+        .textContent();
+
+      if (minText) {
+        // Check if minText is not null or undefined
+        const cleanedText = minText
+          .replace("THB", "")
+          .replace(/,/g, "")
+          .trim(); // Remove 'VND' and commas
+        const [minValue, maxValue] = cleanedText
+          .split("-")
+          .map((value) => parseInt(value.trim())); // Split by '-' and parse as integers
+        console.log("Min:", minValue);
+        console.log("Max:", maxValue);
+
+        // Click on each bank option sequentially
+        const currentMethod = page.locator("div.bank-container").nth(j);
+        await currentMethod.click();
+        // await bankOptions.nth(j).click();
+        console.log("Method:", j);
+        await page.waitForTimeout(2000);
+
+        //check if any modal add bank account showing
+        const modalAddBank = page.locator("div.c-modal");
+        const dropdownButton = page.locator("#bank-name");
+        if (await modalAddBank.isVisible()) {
+          await dropdownButton.click();
+          await page.locator("#dropdownItem_0").click();
+          await page.fill("#bank-account-number", "11122224444444");
+          const addBankButton = page.locator("#btn-bank-add");
+          await expect(addBankButton).toBeVisible();
+          await addBankButton.click();
+        }
+
+        // Check if #network_type button is visible and click it, else proceed with amount filling
+        const networkTypeButton = page.locator("#network_type");
+        if (await networkTypeButton.isVisible()) {
+          await networkTypeButton.click();
+          await page.locator("#dropdownItem_0").click(); // Select the first option in dropdown
+        }
+
+        //for cash card
+        const cashCardProvider = page.locator("#selected_card_type");
+        if (await cashCardProvider.isVisible()) {
+          await page.fill("#selected_card_type", "VT");
+          await page.fill("#selected_card_code", "220881631723422");
+          await page.fill("#selected_card_seri", "20000273104932");
+        }
+
+        // Wait, fill amount, and click through steps
+        const amountInput1 = page.locator("#amount");
+        const amountInput2 = page.locator("#amount_crypto");
+        if (await amountInput1.isVisible()) {
+          await page.fill("#amount", minValue.toString()); // Convert newMinvalue to a string
+          await page.waitForTimeout(2000);
+        } else if (await amountInput2.isVisible()) {
+          await page.fill("#amount_crypto", minValue.toString()); // Convert newMinvalue to a string
+          await page.waitForTimeout(2000);
+        }
+
+        // Check if #selected_bank is visible, if yes, select the first option, otherwise proceed
+        const bankAccount = page.locator("#bank_account");
+        const selectedBank = page.locator("#selected_bank");
+        if (await bankAccount.isVisible()) {
+          await bankAccount.click();
+          await page.locator("#dropdownItem_0").click();
+        } else if (await selectedBank.isVisible()) {
+          await selectedBank.click();
+          await page.locator("#dropdownItem_0").click();
+        }
+
+        // Wait for #button-next to be visible and clickable, then click it
+        await expect(page.locator("#button-next")).toBeVisible();
+        await page.click("#button-next");
+
+        // Trigger the transaction
+        await page.click("#btn-summary-confirm");
+
+        // Wait for new page (pop-up) after clicking #btn-summary-confirm
+        const [popup] = await Promise.allSettled([
+          page.context().waitForEvent("page", { timeout: 5000 }), // Waits for a new page (pop-up) to open
+        ]);
+
+        // Check if the popup is defined and visible, then close it
+        if (popup.status === "fulfilled" && popup.value) {
+          console.log("Pop-up URL:", popup.value.url());
+          await popup.value.close();
+          console.log("Pop-up closed");
+        } else {
+          console.log("No pop-up appeared.");
+        }
+        await page.waitForTimeout(3000);
+
+        // Optional: Wait until #validation-btn becomes visible, ensuring previous steps are fully completed
+        await expect(page.locator("#validation-btn")).toBeVisible({
+          timeout: 10000,
+        });
+        await page.click("#validation-btn");
+        await page.waitForTimeout(2000);
+
+        //re-select the category
+        //await page.locator("div.navbar-box").getByText(category).click();
+        //await page.waitForTimeout(2000);
+        await currentCategory.click();
+        await page.waitForTimeout(2000);
+
+        // Set up response listener with retry control
+        page.on("response", async (response) => {
+          const url = response.url();
+          if (
+            url.includes("https://cashier3.manstg.com/api/deposit/transaction")
+          ) {
+            const status = response.status();
+
+            if (status === 400 || status === 500) {
+              transactionFailed = true;
+              console.log(`Transaction failed with status: ${status}`);
+            } else if (status === 200) {
+              console.log("Transaction successful! Status:", status);
+            } else {
+              console.log("Other response status:", status);
+            }
+          }
+        });
+      }
+    }
+  }
+});
